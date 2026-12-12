@@ -1,0 +1,495 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  passwordHash  String
+  role          String    @default("USER") // ADMIN | USER
+  status        String    @default("ACTIVE") // ACTIVE | SUSPENDED
+  designation   String?
+  avatarColor   String    @default("#4F46E5")
+  lastLoginAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  ownedSchools     School[]              @relation("SchoolOwner")
+  assignedSchools  School[]              @relation("SchoolAssignee")
+  contactsCreated  SchoolContact[]
+  sourcesCreated   ResearchSource[]
+  answersUpdated   ResearchAnswer[]
+  aiSessions       AISession[]
+  competitions     Competition[]
+  schoolComps      SchoolCompetition[]
+  pitches          Pitch[]
+  outreachLogs     OutreachLog[]
+  statusChanges    SchoolStatusHistory[]
+  reviewsSubmitted ReviewSubmission[]    @relation("ReviewSubmitter")
+  reviewsGiven     ReviewSubmission[]    @relation("ReviewReviewer")
+  uploadedFiles    UploadedFile[]
+  savedViews       SavedView[]
+  notifications    Notification[]
+  activityLogs     ActivityLog[]
+
+  @@index([role, status])
+}
+
+model AppSettings {
+  id                              String   @id @default("default")
+  organisationName                String   @default("National Student Olympiad Foundation")
+  organisationDescription         String   @default("We organise national and regional academic, STEM, innovation, debate, and creative competitions for school students across India.")
+  requireAdminApprovalForOutreach Boolean  @default(false)
+  scoringWeightsJson              String   @default("{\"general\":10,\"management\":10,\"institutional\":15,\"competition\":20,\"evidence\":10,\"aiAnalysis\":10,\"competitionRelevance\":10,\"pitch\":15}")
+  updatedAt                       DateTime @updatedAt
+}
+
+model School {
+  id                 String    @id @default(cuid())
+  name               String
+  website            String?
+  address            String?
+  city               String?
+  state              String?
+  pincode            String?
+  phone              String?
+  email              String?
+  educationBoard     String?
+  curriculum         String?
+  gradesOffered      String?
+  yearEstablished    Int?
+  studentStrength    Int?
+  branchCount        Int?      @default(1)
+  schoolCategory     String?
+  schoolGroup        String?
+  managementType     String?
+  parentOrganisation String?
+  academicCalendar   String?
+  suitablePeriods    String?
+
+  parentSchoolId String?
+  parentSchool   School?  @relation("SchoolBranches", fields: [parentSchoolId], references: [id], onDelete: SetNull)
+  branches       School[] @relation("SchoolBranches")
+  branchLabel    String?
+
+  status        String   @default("School Added")
+  priority      String   @default("MEDIUM") // LOW | MEDIUM | HIGH
+  researchScore Float    @default(0)
+
+  ownerId      String
+  owner        User    @relation("SchoolOwner", fields: [ownerId], references: [id])
+  assignedToId String
+  assignedTo   User    @relation("SchoolAssignee", fields: [assignedToId], references: [id])
+
+  deletedAt   DateTime?
+  deletedById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  research         SchoolResearch?
+  researchVersions ResearchVersion[]
+  contacts         SchoolContact[]
+  sources          ResearchSource[]
+  answers          ResearchAnswer[]
+  aiSessions       AISession[]
+  competitions     SchoolCompetition[]
+  pitches          Pitch[]
+  outreachLogs     OutreachLog[]
+  statusHistory    SchoolStatusHistory[]
+  reviews          ReviewSubmission[]
+  files            UploadedFile[]
+  activityLogs     ActivityLog[]
+
+  @@index([ownerId])
+  @@index([assignedToId])
+  @@index([status])
+  @@index([city])
+  @@index([educationBoard])
+  @@index([deletedAt])
+  @@index([name])
+}
+
+model SchoolResearch {
+  id       String @id @default(cuid())
+  schoolId String @unique
+  school   School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  // Institutional Research
+  history                    String?
+  vision                     String?
+  mission                    String?
+  coreValues                 String?
+  educationalPhilosophy      String?
+  uniqueCharacteristics      String?
+  academicAchievements       String?
+  studentDevelopment         String?
+  extracurricularActivities  String?
+  infrastructureFacilities   String?
+  existingCollaborations     String?
+  recentEvents               String?
+
+  // Competition Research
+  previousCompetitions       String?
+  interIntraCompetitions     String?
+  externalCompetitions       String?
+  studentAwards              String?
+  existingCompetitionPartners String?
+  relevantCategories         String?
+  eligibleGrades             String?
+  collaborationOpportunities String?
+
+  // Rich-text Workspace & Structured Data
+  richTextHtml       String?
+  plainTextSummary   String?
+  keyFindings        String?
+  checklistJson      String  @default("[{\"id\":\"c1\",\"label\":\"Verify official website & board affiliation\",\"done\":false},{\"id\":\"c2\",\"label\":\"Identify Principal & Activities/Academic Coordinator\",\"done\":false},{\"id\":\"c3\",\"label\":\"Document vision, mission & educational philosophy\",\"done\":false},{\"id\":\"c4\",\"label\":\"Research past competitions & student awards\",\"done\":false},{\"id\":\"c5\",\"label\":\"Attach at least 2 verified research sources\",\"done\":false},{\"id\":\"c6\",\"label\":\"Complete configurable research questionnaire\",\"done\":false},{\"id\":\"c7\",\"label\":\"Run external AI analysis & validate insights\",\"done\":false}]")
+  customFieldsJson   String  @default("[]")
+  lastAutosavedAt    DateTime?
+  updatedAt          DateTime @updatedAt
+}
+
+model ResearchVersion {
+  id           String   @id @default(cuid())
+  schoolId     String
+  school       School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  versionLabel String
+  richTextHtml String?
+  summaryNote  String?
+  createdById  String
+  createdAt    DateTime @default(now())
+
+  @@index([schoolId, createdAt])
+}
+
+model SchoolContact {
+  id             String   @id @default(cuid())
+  schoolId       String
+  school         School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  name           String
+  designation    String
+  roleCategory   String   @default("Principal")
+  phone          String?
+  email          String?
+  authorityLevel String   @default("Decision Maker") // Final Decision Maker | Decision Maker | Influencer | Coordinator | Gatekeeper | Unknown
+  infoSource     String?
+  notes          String?
+  isPrimary      Boolean  @default(false)
+  createdById    String
+  createdBy      User     @relation(fields: [createdById], references: [id])
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  outreachLogs OutreachLog[]
+
+  @@index([schoolId])
+}
+
+model ResearchSource {
+  id                 String    @id @default(cuid())
+  schoolId           String
+  school             School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  title              String
+  sourceType         String    @default("Website") // Website | Social Media | News Article | Newsletter | Brochure | Screenshot | Document | Other
+  url                String?
+  verificationStatus String    @default("VERIFIED") // VERIFIED | PARTIALLY_VERIFIED | UNVERIFIED | UNKNOWN
+  accessedAt         DateTime? @default(now())
+  notes              String?
+  fileId             String?
+  file               UploadedFile? @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  createdById        String
+  createdBy          User      @relation(fields: [createdById], references: [id])
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([schoolId])
+}
+
+model ResearchQuestion {
+  id         String   @id @default(cuid())
+  prompt     String
+  helpText   String?
+  category   String   @default("Institutional")
+  sortOrder  Int      @default(0)
+  isRequired Boolean  @default(true)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  answers ResearchAnswer[]
+
+  @@index([sortOrder, isActive])
+}
+
+model ResearchAnswer {
+  id               String           @id @default(cuid())
+  schoolId         String
+  school           School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  questionId       String
+  question         ResearchQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answer           String           @default("")
+  confidenceStatus String           @default("VERIFIED_FACT") // VERIFIED_FACT | USER_ASSUMPTION | AI_SUGGESTION | UNKNOWN
+  updatedById      String
+  updatedBy        User             @relation(fields: [updatedById], references: [id])
+  updatedAt        DateTime         @updatedAt
+
+  @@unique([schoolId, questionId])
+  @@index([schoolId])
+}
+
+model AISession {
+  id                    String   @id @default(cuid())
+  schoolId              String
+  school                School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  createdById           String
+  createdBy             User     @relation(fields: [createdById], references: [id])
+  title                 String
+  externalTool          String   @default("ChatGPT") // ChatGPT | Gemini | Claude | Other
+  generatedPrompt       String
+  rawResponse           String?
+  recommendationsJson   String   @default("[]") // Array of { id, text, category, sourceType: AI_SUGGESTION | VERIFIED_FACT | USER_ASSUMPTION }
+  personalObservations  String?
+  finalConclusions      String?
+  missingInfoIdentified String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([schoolId, createdAt])
+}
+
+model Competition {
+  id                     String   @id @default(cuid())
+  name                   String
+  slug                   String   @unique
+  shortSummary           String
+  description            String
+  objectives             String
+  categories             String
+  format                 String   @default("HYBRID") // ONLINE | OFFLINE | HYBRID
+  eligibleGrades         String
+  ageGroups              String?
+  participationProcess   String
+  roundsAndEvaluation    String
+  fees                   String?
+  prizes                 String?
+  certificates           String?
+  studentBenefits        String
+  schoolBenefits         String
+  schoolResponsibilities String
+  brochureUrl            String?
+  presentationUrl        String?
+  registrationUrl        String?
+  faqsJson               String   @default("[]")
+  objectionHandlingJson  String   @default("[]")
+  isActive               Boolean  @default(true)
+  createdById            String
+  createdBy              User     @relation(fields: [createdById], references: [id])
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  schoolLinks  SchoolCompetition[]
+  outreachLogs OutreachLog[]
+
+  @@index([isActive])
+}
+
+model SchoolCompetition {
+  id                    String      @id @default(cuid())
+  schoolId              String
+  school                School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  competitionId         String
+  competition           Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  relevanceReason       String
+  targetGrades          String?
+  estimatedParticipants Int?
+  priority              String      @default("HIGH")
+  createdById           String
+  createdBy             User        @relation(fields: [createdById], references: [id])
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@unique([schoolId, competitionId])
+  @@index([schoolId])
+}
+
+model Pitch {
+  id                       String    @id @default(cuid())
+  schoolId                 String
+  school                   School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  createdById              String
+  createdBy                User      @relation(fields: [createdById], references: [id])
+  title                    String
+  pitchType                String    @default("EMAIL") // CALLING | IN_PERSON_VISIT | PRINCIPAL_MEETING | EMAIL | WHATSAPP | FOLLOW_UP
+  versionNumber            Int       @default(1)
+  isCurrent                Boolean   @default(true)
+  status                   String    @default("DRAFT") // DRAFT | SUBMITTED | APPROVED | REVISION_REQUIRED
+  personalisedOpening      String?
+  organisationIntro        String?
+  whyThisSchool            String?
+  philosophyAlignment      String?
+  studentAndSchoolBenefits String?
+  proposedCollaboration    String?
+  objectionsAndResponses   String?
+  callToAction             String?
+  fullContentHtml          String?
+  isGenericFlagged         Boolean   @default(false)
+  genericFlagReason        String?
+  lastAutosavedAt          DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  versions     PitchVersion[]
+  outreachLogs OutreachLog[]
+  reviews      ReviewSubmission[]
+
+  @@index([schoolId, pitchType])
+}
+
+model PitchVersion {
+  id              String   @id @default(cuid())
+  pitchId         String
+  pitch           Pitch    @relation(fields: [pitchId], references: [id], onDelete: Cascade)
+  versionNumber   Int
+  snapshotJson    String
+  createdById     String
+  createdAt       DateTime @default(now())
+
+  @@index([pitchId, versionNumber])
+}
+
+model OutreachLog {
+  id                        String        @id @default(cuid())
+  schoolId                  String
+  school                    School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  createdById               String
+  createdBy                 User          @relation(fields: [createdById], references: [id])
+  contactId                 String?
+  contact                   SchoolContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  contactName               String
+  channel                   String        // CALL | EMAIL | WHATSAPP | IN_PERSON_VISIT | MEETING
+  occurredAt                DateTime      @default(now())
+  pitchId                   String?
+  pitch                     Pitch?        @relation(fields: [pitchId], references: [id], onDelete: SetNull)
+  competitionId             String?
+  competition               Competition?  @relation(fields: [competitionId], references: [id], onDelete: SetNull)
+  summary                   String
+  schoolResponse            String?
+  objectionsAndRequirements String?
+  nextAction                String?
+  followUpDate              DateTime?
+  followUpCompleted         Boolean       @default(false)
+  attachmentFileId          String?
+  attachmentFile            UploadedFile? @relation(fields: [attachmentFileId], references: [id], onDelete: SetNull)
+  createdAt                 DateTime      @default(now())
+  updatedAt                 DateTime      @updatedAt
+
+  @@index([schoolId, occurredAt])
+  @@index([followUpDate, followUpCompleted])
+}
+
+model SchoolStatusHistory {
+  id          String   @id @default(cuid())
+  schoolId    String
+  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  fromStatus  String?
+  toStatus    String
+  reason      String?
+  changedById String
+  changedBy   User     @relation(fields: [changedById], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@index([schoolId, createdAt])
+}
+
+model ReviewSubmission {
+  id                   String    @id @default(cuid())
+  schoolId             String
+  school               School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  submittedById        String
+  submittedBy          User      @relation("ReviewSubmitter", fields: [submittedById], references: [id])
+  reviewerId           String?
+  reviewer             User?     @relation("ReviewReviewer", fields: [reviewerId], references: [id])
+  pitchId              String?
+  pitch                Pitch?    @relation(fields: [pitchId], references: [id], onDelete: SetNull)
+  decision             String    @default("PENDING") // PENDING | APPROVED | REVISION_REQUIRED
+  qualityScore         Int?
+  accuracyScore        Int?
+  depthScore           Int?
+  originalityScore     Int?
+  personalisationScore Int?
+  overallRating        Float?
+  genericPitchFlag     Boolean   @default(false)
+  comments             String?
+  reviewedAt           DateTime?
+  createdAt            DateTime  @default(now())
+
+  @@index([schoolId, decision])
+}
+
+model UploadedFile {
+  id           String   @id @default(cuid())
+  schoolId     String?
+  school       School?  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+  originalName String
+  storedName   String   @unique
+  mimeType     String
+  sizeBytes    Int
+  category     String   @default("EVIDENCE") // EVIDENCE | OUTREACH_ATTACHMENT | BROCHURE | OTHER
+  createdAt    DateTime @default(now())
+
+  sources      ResearchSource[]
+  outreachLogs OutreachLog[]
+
+  @@index([schoolId])
+  @@index([uploadedById])
+}
+
+model SavedView {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  entityType  String   @default("SCHOOLS")
+  filtersJson String
+  sortJson    String?
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   @default("INFO") // INFO | REVIEW | ASSIGNMENT | FOLLOW_UP | SYSTEM
+  linkUrl   String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead, createdAt])
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  schoolId    String?
+  school      School?  @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  action      String
+  entityType  String
+  entityId    String
+  detailsJson String?
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([schoolId, createdAt])
+}
