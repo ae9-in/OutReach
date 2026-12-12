@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -441,6 +441,7 @@ model UploadedFile {
   storedName   String   @unique
   mimeType     String
   sizeBytes    Int
+  content      Bytes?
   category     String   @default("EVIDENCE") // EVIDENCE | OUTREACH_ATTACHMENT | BROCHURE | OTHER
   createdAt    DateTime @default(now())
 

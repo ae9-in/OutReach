@@ -23,18 +23,18 @@ export async function GET(req: NextRequest) {
       where: {
         ...scope,
         OR: [
-          { name: { contains: q } },
-          { city: { contains: q } },
-          { educationBoard: { contains: q } },
-          { schoolGroup: { contains: q } },
+          { name: { contains: q, mode: "insensitive" } },
+          { city: { contains: q, mode: "insensitive" } },
+          { educationBoard: { contains: q, mode: "insensitive" } },
+          { schoolGroup: { contains: q, mode: "insensitive" } },
           {
             research: {
               OR: [
-                { keyFindings: { contains: q } },
-                { plainTextSummary: { contains: q } },
-                { uniqueCharacteristics: { contains: q } },
-                { academicAchievements: { contains: q } },
-                { previousCompetitions: { contains: q } },
+                { keyFindings: { contains: q, mode: "insensitive" } },
+                { plainTextSummary: { contains: q, mode: "insensitive" } },
+                { uniqueCharacteristics: { contains: q, mode: "insensitive" } },
+                { academicAchievements: { contains: q, mode: "insensitive" } },
+                { previousCompetitions: { contains: q, mode: "insensitive" } },
               ],
             },
           },
@@ -54,9 +54,9 @@ export async function GET(req: NextRequest) {
       where: {
         school: scope,
         OR: [
-          { name: { contains: q } },
-          { designation: { contains: q } },
-          { email: { contains: q } },
+          { name: { contains: q, mode: "insensitive" } },
+          { designation: { contains: q, mode: "insensitive" } },
+          { email: { contains: q, mode: "insensitive" } },
         ],
       },
       take: 6,
@@ -72,9 +72,9 @@ export async function GET(req: NextRequest) {
       where: {
         school: scope,
         OR: [
-          { title: { contains: q } },
-          { personalisedOpening: { contains: q } },
-          { whyThisSchool: { contains: q } },
+          { title: { contains: q, mode: "insensitive" } },
+          { personalisedOpening: { contains: q, mode: "insensitive" } },
+          { whyThisSchool: { contains: q, mode: "insensitive" } },
         ],
       },
       take: 6,
@@ -90,9 +90,9 @@ export async function GET(req: NextRequest) {
       where: {
         isActive: true,
         OR: [
-          { name: { contains: q } },
-          { categories: { contains: q } },
-          { shortSummary: { contains: q } },
+          { name: { contains: q, mode: "insensitive" } },
+          { categories: { contains: q, mode: "insensitive" } },
+          { shortSummary: { contains: q, mode: "insensitive" } },
         ],
       },
       take: 5,

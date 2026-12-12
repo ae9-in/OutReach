@@ -10,50 +10,29 @@ Internal school research, external AI analysis synthesis, competition mapping, a
 
 - **Framework:** Next.js 15 (App Router, TypeScript)
 - **Styling:** Tailwind CSS v4 + Radix UI + Lucide Icons (Light & Dark Mode)
-- **Database & ORM:** Prisma ORM (SQLite for zero-config local execution; PostgreSQL + Supabase RLS migration included in `supabase/migrations/001_initial_schema.sql`)
+- **Database & ORM:** PostgreSQL + Prisma ORM (plus Supabase RLS migration in `supabase/migrations/001_initial_schema.sql`)
 - **Rich-Text Editor:** TipTap (Headings, Tables, Images, Hyperlinks, Auto-save, Version Snapshots)
 - **Data Tables:** TanStack Table (Sorting, Filtering, Saved Views, Bulk Assignment)
 - **Charts:** Recharts (Daily/Weekly/Monthly trends, City & Board distributions)
 - **Import/Export:** SheetJS (`xlsx`) for `.xlsx` and `.csv`
-- **Authentication & RBAC:** HTTP-only signed JWT sessions (`jose`) + `bcryptjs` + strict server-side & database ownership enforcement (`ADMIN` vs `USER`)
+- **File Uploads:** Stored securely in PostgreSQL (`UploadedFile.content`) and served only through RBAC-protected `/api/files/[id]`
+- **Authentication & RBAC:** HTTP-only signed JWT sessions (`jose`) + `bcryptjs` + strict server-side ownership enforcement (`ADMIN` vs `USER`)
 
-## Local Development Setup
+## Vercel Production Deployment
 
-1. Copy environment variables:
+1. Provision a PostgreSQL database (Neon, Supabase, or Vercel Postgres).
+2. In **Vercel Project → Settings → Environment Variables**, set:
+   - `DATABASE_URL` = your `postgresql://...` connection string
+   - `JWT_SECRET` = a strong 32+ character random secret
+   - `APP_URL` = your Vercel URL (`https://your-app.vercel.app`)
+3. Push schema & seed initial settings/accounts/questions against your PostgreSQL database:
    ```bash
-   cp .env.example .env
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Push schema & generate Prisma client:
-   ```bash
-   npx prisma generate
    npx prisma db push
-   ```
-4. Seed initial Admin, Users, Questionnaire, Competitions KB & Sample Schools:
-   ```bash
    npm run db:seed
    ```
-5. Start the development server:
-   ```bash
-   npm run dev
-   ```
+4. Deploy/redeploy on Vercel (`npm run build` automatically runs `prisma generate && next build`).
+5. Check `/api/health` to verify database connectivity and seed status.
 
 ## Initial Accounts
 
 Initial account credentials are stored locally in `password.txt` (excluded from git). New users can also sign up at `/signup` (default `USER` role).
-
-## Production PostgreSQL / Supabase Deployment
-
-1. Provision a PostgreSQL or Supabase database.
-2. Run the SQL migration in `supabase/migrations/001_initial_schema.sql` (includes normalised tables, indexes, and Row-Level Security policies).
-3. Update `prisma/schema.prisma` datasource `provider = "postgresql"` and set `DATABASE_URL` in `.env` / hosting environment.
-4. Set a strong 32+ character `JWT_SECRET`.
-5. Configure persistent object storage / volume for `UPLOAD_DIR` (or swap `src/app/api/files/**` to S3/Supabase Storage).
-6. Build & start:
-   ```bash
-   npm run build
-   npm start
-   ```

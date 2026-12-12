@@ -1,18 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { promises as fs } from "fs";
 import path from "path";
 import crypto from "crypto";
 import { requireAuth, canAccessSchool } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { ALLOWED_UPLOAD_MIME_TYPES, MAX_UPLOAD_BYTES } from "@/lib/constants";
+import { ALLOWED_UPLOAD_MIME_TYPES } from "@/lib/constants";
 import { logActivity } from "@/lib/audit";
 
-function getUploadRoot(): string {
-  const configured = process.env.UPLOAD_DIR || "./uploads";
-  return path.isAbsolute(configured)
-    ? configured
-    : path.join(process.cwd(), configured);
-}
+const SERVERLESS_MAX_BYTES = 4 * 1024 * 1024; // 4MB (safe within Vercel serverless body limit)
 
 export async function POST(req: NextRequest) {
   const auth = await requireAuth();
@@ -28,17 +22,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "No file uploaded." }, { status: 400 });
     }
 
-    if (file.size > MAX_UPLOAD_BYTES) {
+    if (file.size > SERVERLESS_MAX_BYTES) {
       return NextResponse.json(
-        { error: "File exceeds maximum size of 15MB." },
+        { error: "File exceeds maximum size of 4MB." },
         { status: 400 }
       );
     }
 
-    if (
-      file.type &&
-      !ALLOWED_UPLOAD_MIME_TYPES.has(file.type)
-    ) {
+    if (file.type && !ALLOWED_UPLOAD_MIME_TYPES.has(file.type)) {
       return NextResponse.json(
         { error: `Unsupported file type: ${file.type}` },
         { status: 400 }
@@ -55,18 +46,12 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const uploadDir = getUploadRoot();
-    await fs.mkdir(uploadDir, { recursive: true });
-
     const safeExt = path
       .extname(file.name)
       .replace(/[^a-zA-Z0-9.]/g, "")
       .slice(0, 12);
     const storedName = `${crypto.randomUUID()}${safeExt}`;
-    const fullPath = path.join(uploadDir, storedName);
-
     const buffer = Buffer.from(await file.arrayBuffer());
-    await fs.writeFile(fullPath, buffer);
 
     const record = await prisma.uploadedFile.create({
       data: {
@@ -76,7 +61,19 @@ export async function POST(req: NextRequest) {
         storedName,
         mimeType: file.type || "application/octet-stream",
         sizeBytes: file.size,
+        content: buffer,
         category,
+      },
+      select: {
+        id: true,
+        schoolId: true,
+        uploadedById: true,
+        originalName: true,
+        storedName: true,
+        mimeType: true,
+        sizeBytes: true,
+        category: true,
+        createdAt: true,
       },
     });
 

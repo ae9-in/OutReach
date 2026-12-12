@@ -103,12 +103,12 @@ export async function GET(req: NextRequest) {
   if (search) {
     andConditions.push({
       OR: [
-        { name: { contains: search } },
-        { city: { contains: search } },
-        { state: { contains: search } },
-        { educationBoard: { contains: search } },
-        { website: { contains: search } },
-        { schoolGroup: { contains: search } },
+        { name: { contains: search, mode: "insensitive" } },
+        { city: { contains: search, mode: "insensitive" } },
+        { state: { contains: search, mode: "insensitive" } },
+        { educationBoard: { contains: search, mode: "insensitive" } },
+        { website: { contains: search, mode: "insensitive" } },
+        { schoolGroup: { contains: search, mode: "insensitive" } },
       ],
     });
   }

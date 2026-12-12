@@ -40,26 +40,33 @@ export async function GET(
     return NextResponse.json({ error: "Access denied." }, { status: 403 });
   }
 
-  const fullPath = path.join(getUploadRoot(), fileRecord.storedName);
-  try {
-    const buffer = await fs.readFile(fullPath);
-    const isInline =
-      fileRecord.mimeType.startsWith("image/") ||
-      fileRecord.mimeType === "application/pdf";
+  let buffer: Buffer | null = fileRecord.content
+    ? Buffer.from(fileRecord.content)
+    : null;
 
-    return new NextResponse(buffer, {
-      status: 200,
-      headers: {
-        "Content-Type": fileRecord.mimeType,
-        "Content-Disposition": `${isInline ? "inline" : "attachment"}; filename="${encodeURIComponent(fileRecord.originalName)}"`,
-      },
-    });
-  } catch {
+  if (!buffer) {
+    const fullPath = path.join(getUploadRoot(), fileRecord.storedName);
+    buffer = await fs.readFile(fullPath).catch(() => null);
+  }
+
+  if (!buffer) {
     return NextResponse.json(
       { error: "File missing from storage." },
       { status: 404 }
     );
   }
+
+  const isInline =
+    fileRecord.mimeType.startsWith("image/") ||
+    fileRecord.mimeType === "application/pdf";
+
+  return new NextResponse(new Uint8Array(buffer), {
+    status: 200,
+    headers: {
+      "Content-Type": fileRecord.mimeType,
+      "Content-Disposition": `${isInline ? "inline" : "attachment"}; filename="${encodeURIComponent(fileRecord.originalName)}"`,
+    },
+  });
 }
 
 export async function DELETE(
@@ -90,8 +97,10 @@ export async function DELETE(
     return NextResponse.json({ error: "Access denied." }, { status: 403 });
   }
 
-  const fullPath = path.join(getUploadRoot(), fileRecord.storedName);
-  await fs.unlink(fullPath).catch(() => {});
+  if (!fileRecord.content) {
+    const fullPath = path.join(getUploadRoot(), fileRecord.storedName);
+    await fs.unlink(fullPath).catch(() => {});
+  }
   await prisma.uploadedFile.delete({ where: { id } });
 
   return NextResponse.json({ ok: true });
